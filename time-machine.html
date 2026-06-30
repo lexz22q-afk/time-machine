@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Машина времени — Past time expressions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1d2440;
+    --ink-soft:#4a5478;
+    --panel:rgba(255,255,255,0.94);
+    --panel-line:#dfe4f5;
+    --accent:#5b6cff;
+    --accent-deep:#3d49c9;
+    --gold:#ffb31f;
+    --green:#1faa6b;
+    --green-bg:#e3f8ee;
+    --green-line:#9fe3c2;
+    --red:#e0455e;
+    --red-bg:#fdecef;
+    --red-line:#f4b6c1;
+    --radius:18px;
+    font-style:normal;
+  }
+  *{box-sizing:border-box;font-style:normal;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:'Nunito',sans-serif;
+    color:var(--ink);
+    min-height:100vh;
+    background:linear-gradient(170deg,#aee3ff 0%,#e9f6ff 100%);
+    transition:background 1.1s ease;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{
+    max-width:560px;
+    margin:0 auto;
+    padding:10px 12px 28px;
+  }
+  h1,h2,h3{font-family:'Baloo 2',cursive;font-weight:700;margin:0;}
+
+  /* ---------- top HUD ---------- */
+  .hud{
+    position:sticky;top:0;z-index:30;
+    background:var(--panel);
+    border:1px solid var(--panel-line);
+    border-radius:var(--radius);
+    padding:10px 12px;
+    box-shadow:0 6px 18px rgba(40,50,110,.12);
+    backdrop-filter:blur(4px);
+    margin-bottom:12px;
+  }
+  .hud-top{display:flex;align-items:center;gap:10px;}
+  .mascot{flex:0 0 auto;}
+  .hud-title{flex:1 1 auto;line-height:1.05;}
+  .hud-title b{display:block;font-family:'Baloo 2';font-size:17px;color:var(--ink);}
+  .hud-title span{font-size:12px;color:var(--ink-soft);font-weight:700;}
+  .score-pill{
+    flex:0 0 auto;background:linear-gradient(160deg,#ffd564,#ffb31f);
+    color:#5a3c00;font-family:'Baloo 2';font-weight:800;font-size:18px;
+    padding:6px 12px;border-radius:30px;box-shadow:0 3px 0 #e09600;
+    display:flex;align-items:center;gap:5px;white-space:nowrap;
+  }
+  .bars{margin-top:10px;display:flex;flex-direction:column;gap:7px;}
+  .bar-row{display:flex;align-items:center;gap:8px;}
+  .bar-ico{font-size:15px;width:20px;text-align:center;}
+  .bar-shell{flex:1;height:13px;background:#e7ebfa;border-radius:10px;overflow:hidden;position:relative;}
+  .bar-fill{height:100%;border-radius:10px;transition:width .6s cubic-bezier(.2,.8,.2,1);}
+  .bar-fill.points{background:linear-gradient(90deg,#7d8cff,#5b6cff);}
+  .bar-fill.story{background:linear-gradient(90deg,#8a5bff,#ff6cae);}
+  .bar-num{font-size:11px;font-weight:800;color:var(--ink-soft);width:42px;text-align:right;}
+
+  /* ---------- stage card ---------- */
+  .card{
+    background:var(--panel);
+    border:1px solid var(--panel-line);
+    border-radius:var(--radius);
+    padding:16px 15px 18px;
+    box-shadow:0 8px 22px rgba(40,50,110,.13);
+  }
+  .stage-tag{
+    display:inline-flex;align-items:center;gap:6px;
+    background:#eef0ff;color:var(--accent-deep);
+    font-weight:800;font-size:12px;letter-spacing:.04em;
+    padding:5px 11px;border-radius:30px;margin-bottom:10px;text-transform:uppercase;
+  }
+  .q-num{font-size:12.5px;font-weight:800;color:var(--ink-soft);margin-bottom:4px;}
+  .q-text{font-family:'Baloo 2';font-size:21px;line-height:1.25;margin-bottom:14px;}
+  .q-text small{display:block;font-family:'Nunito';font-size:14px;color:var(--ink-soft);font-weight:700;margin-top:3px;}
+
+  .options{display:grid;gap:10px;}
+  .options.grid2{grid-template-columns:1fr 1fr;}
+  .opt{
+    border:2px solid var(--panel-line);background:#fff;color:var(--ink);
+    font-family:'Baloo 2';font-weight:600;font-size:17px;
+    padding:13px 14px;border-radius:14px;cursor:pointer;text-align:center;
+    transition:transform .08s, border-color .15s, background .15s;
+    user-select:none;line-height:1.15;
+  }
+  .opt:hover{border-color:var(--accent);transform:translateY(-2px);}
+  .opt:active{transform:translateY(0);}
+  .opt.correct{background:var(--green-bg);border-color:var(--green-line);color:var(--green);}
+  .opt.wrong{background:var(--red-bg);border-color:var(--red-line);color:var(--red);}
+  .opt.lock{pointer-events:none;opacity:.55;}
+  .opt.show-correct{background:var(--green-bg);border-color:var(--green-line);color:var(--green);}
+
+  /* anagram */
+  .build-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;min-height:54px;
+    padding:10px;border:2px dashed var(--panel-line);border-radius:14px;margin-bottom:12px;background:#fafbff;}
+  .build-row .slot{font-family:'Baloo 2';font-weight:700;font-size:24px;color:var(--accent-deep);
+    min-width:14px;text-align:center;letter-spacing:1px;}
+  .tiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;}
+  .tile{width:44px;height:50px;border-radius:12px;border:2px solid var(--panel-line);background:#fff;
+    font-family:'Baloo 2';font-weight:700;font-size:24px;cursor:pointer;color:var(--ink);
+    display:flex;align-items:center;justify-content:center;transition:transform .08s,opacity .15s;}
+  .tile:hover{transform:translateY(-2px);border-color:var(--accent);}
+  .tile.used{opacity:.25;pointer-events:none;}
+
+  /* memory */
+  .mem-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+  .mem{aspect-ratio:1/1;border-radius:13px;border:2px solid var(--panel-line);background:#fff;
+    display:flex;align-items:center;justify-content:center;text-align:center;padding:5px;
+    font-family:'Baloo 2';font-weight:600;font-size:13px;line-height:1.12;cursor:pointer;color:var(--ink);
+    transition:transform .1s,background .15s,border-color .15s;}
+  .mem.flip{background:#eef0ff;border-color:var(--accent);}
+  .mem.matched{background:var(--green-bg);border-color:var(--green-line);color:var(--green);cursor:default;}
+  .mem.miss{background:var(--red-bg);border-color:var(--red-line);color:var(--red);}
+  .mem-hint{font-size:13px;color:var(--ink-soft);font-weight:700;text-align:center;margin-bottom:10px;}
+  @media(max-width:430px){
+    .mem{font-size:11.5px;}
+    .q-text{font-size:19px;}
+    .opt{font-size:15.5px;}
+  }
+
+  /* feedback */
+  .fb{margin-top:14px;border-radius:14px;padding:12px 14px;font-weight:800;font-size:15px;display:none;position:relative;}
+  .fb.good{display:block;background:var(--green-bg);border:1.5px solid var(--green-line);color:var(--green);}
+  .fb.bad{display:block;background:var(--red-bg);border:1.5px solid var(--red-line);color:var(--red);}
+  .fb .x{position:absolute;top:7px;right:9px;width:24px;height:24px;border-radius:50%;border:none;
+    background:rgba(0,0,0,.07);color:inherit;font-size:15px;cursor:pointer;line-height:1;font-weight:800;}
+  .fb .x:hover{background:rgba(0,0,0,.14);}
+  .fb .lbl{display:block;font-family:'Baloo 2';font-size:16px;margin-bottom:2px;}
+  .fb .ans{font-family:'Baloo 2';font-size:18px;}
+
+  /* nav */
+  .nav{display:flex;justify-content:space-between;gap:10px;margin-top:14px;}
+  .btn{font-family:'Baloo 2';font-weight:700;font-size:15px;border:none;border-radius:12px;
+    padding:11px 16px;cursor:pointer;transition:transform .08s,filter .15s;}
+  .btn:active{transform:translateY(1px);}
+  .btn.ghost{background:#eef0ff;color:var(--accent-deep);}
+  .btn.ghost:hover{filter:brightness(.97);}
+  .btn.go{background:linear-gradient(160deg,#6c7bff,#4d59d6);color:#fff;box-shadow:0 4px 0 #3a44b0;}
+  .btn.go:hover{filter:brightness(1.05);}
+  .btn:disabled{opacity:.35;cursor:not-allowed;box-shadow:none;}
+  .btn.wide{width:100%;}
+
+  /* start & win */
+  .center{text-align:center;}
+  .big-title{font-family:'Baloo 2';font-size:30px;line-height:1.05;margin:10px 0 6px;}
+  .lead{font-size:15px;color:var(--ink-soft);font-weight:700;margin:0 auto 16px;max-width:380px;line-height:1.4;}
+  .stars{font-size:40px;letter-spacing:6px;margin:8px 0;}
+  .float{animation:bob 3s ease-in-out infinite;}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+
+  /* boss */
+  .boss-wrap{text-align:center;margin-bottom:10px;}
+  .hp-shell{height:16px;background:#f0d6da;border-radius:10px;overflow:hidden;margin:8px auto 4px;max-width:260px;border:1.5px solid #e6b9c0;}
+  .hp-fill{height:100%;background:linear-gradient(90deg,#ff7a8a,#e0455e);transition:width .5s;}
+  .hp-label{font-weight:800;color:var(--red);font-size:13px;}
+  .shake{animation:shk .4s;}
+  @keyframes shk{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+  .pop{animation:pop .35s;}
+  @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HUD -->
+  <div class="hud" id="hud" style="display:none">
+    <div class="hud-top">
+      <div class="mascot" id="mascot"></div>
+      <div class="hud-title">
+        <b>Машина времени</b>
+        <span id="stageName">В прошлое!</span>
+      </div>
+      <div class="score-pill"><span>⭐</span><span id="score">0</span></div>
+    </div>
+    <div class="bars">
+      <div class="bar-row">
+        <div class="bar-ico">⭐</div>
+        <div class="bar-shell"><div class="bar-fill points" id="ptsBar" style="width:0%"></div></div>
+        <div class="bar-num" id="ptsNum">0%</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-ico">⏳</div>
+        <div class="bar-shell"><div class="bar-fill story" id="storyBar" style="width:0%"></div></div>
+        <div class="bar-num" id="storyNum">сейчас</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- main screen mount -->
+  <div id="screen"></div>
+
+</div>
+
+<script>
+/* ============================================================
+   MASCOT + BOSS SVG (original)
+============================================================ */
+function mascotSVG(size){
+  size=size||52;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 60 60" aria-hidden="true">
+    <ellipse cx="30" cy="54" rx="16" ry="4" fill="rgba(0,0,0,.12)"/>
+    <circle cx="30" cy="30" r="20" fill="#6c7bff"/>
+    <circle cx="30" cy="30" r="20" fill="none" stroke="#3d49c9" stroke-width="2.5"/>
+    <circle cx="30" cy="30" r="13" fill="#eaf0ff"/>
+    <line x1="30" y1="30" x2="30" y2="21" stroke="#3d49c9" stroke-width="2.6" stroke-linecap="round"/>
+    <line x1="30" y1="30" x2="37" y2="33" stroke="#5b6cff" stroke-width="2.6" stroke-linecap="round"/>
+    <circle cx="30" cy="30" r="2.4" fill="#3d49c9"/>
+    <circle cx="14" cy="14" r="4.5" fill="#ffd564"/>
+    <path d="M14 14 L14 8 M14 14 L19 16" stroke="#e09600" stroke-width="2" stroke-linecap="round"/>
+  </svg>`;
+}
+function bossSVG(){
+  return `<svg width="120" height="120" viewBox="0 0 120 120" aria-hidden="true" class="float">
+    <ellipse cx="60" cy="110" rx="34" ry="6" fill="rgba(0,0,0,.15)"/>
+    <circle cx="60" cy="58" r="42" fill="#6a4fc0"/>
+    <circle cx="60" cy="58" r="42" fill="none" stroke="#43308a" stroke-width="4"/>
+    <circle cx="60" cy="58" r="27" fill="#efe9ff"/>
+    <line x1="60" y1="58" x2="60" y2="40" stroke="#43308a" stroke-width="4" stroke-linecap="round"/>
+    <line x1="60" y1="58" x2="74" y2="64" stroke="#7a5fd0" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="60" cy="58" r="4" fill="#43308a"/>
+    <path d="M40 26 Q48 14 56 26" fill="none" stroke="#43308a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M64 26 Q72 14 80 26" fill="none" stroke="#43308a" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="46" cy="50" r="6" fill="#fff"/><circle cx="47" cy="51" r="3" fill="#2a1a4a"/>
+    <circle cx="74" cy="50" r="6" fill="#fff"/><circle cx="73" cy="51" r="3" fill="#2a1a4a"/>
+    <path d="M48 74 Q60 84 72 74" fill="none" stroke="#43308a" stroke-width="4" stroke-linecap="round"/>
+  </svg>`;
+}
+
+/* ============================================================
+   DATA
+============================================================ */
+// Memory pairs (RU <-> EN)
+const MEMORY = [
+  {en:"five minutes ago", ru:"пять минут назад"},
+  {en:"last night",       ru:"вчера вечером"},
+  {en:"last week",        ru:"на прошлой неделе"},
+  {en:"a year ago",       ru:"год назад"},
+  {en:"the day before yesterday", ru:"позавчера"},
+  {en:"yesterday morning",ru:"вчера утром"},
+  {en:"three days ago",   ru:"три дня назад"},
+  {en:"a long time ago",  ru:"давным-давно"},
+];
+
+// Multiple choice: choose the English for the Russian
+const MC = [
+  {q:"в прошлом месяце",   opts:["last month","last week","last night","a year ago"], a:0},
+  {q:"год назад",          opts:["a long time ago","a year ago","three days ago","last week"], a:1},
+  {q:"позавчера",          opts:["yesterday morning","last night","the day before yesterday","three days ago"], a:2},
+  {q:"вчера утром",        opts:["last night","yesterday morning","five minutes ago","last week"], a:1},
+  {q:"давным-давно",       opts:["a year ago","some years ago","a long time ago","last month"], a:2},
+  {q:"несколько лет назад",opts:["a long time ago","a year ago","some years ago","last month"], a:2},
+];
+
+// Choose the right word: ago / last / yesterday
+const WORD = [
+  {before:"five minutes",  after:"",        a:"ago"},
+  {before:"",              after:"month",   a:"last"},
+  {before:"a long time",   after:"",        a:"ago"},
+  {before:"",              after:"morning", a:"yesterday"},
+  {before:"the day before",after:"",        a:"yesterday"},
+  {before:"three days",    after:"",        a:"ago"},
+];
+
+// True / False — is the English form correct?
+const TF = [
+  {phrase:"last week",       ok:true},
+  {phrase:"the last month",  ok:false, right:"last month"},
+  {phrase:"two years ago",   ok:true},
+  {phrase:"ago two years",   ok:false, right:"two years ago"},
+  {phrase:"yesterday morning",ok:true},
+  {phrase:"a lot time ago",  ok:false, right:"a long time ago"},
+];
+
+// Anagram — build the word (single words, RU hint)
+const ANA = [
+  {word:"week",  hint:"неделя — last ___"},
+  {word:"night", hint:"вечер — last ___"},
+  {word:"month", hint:"месяц — last ___"},
+  {word:"year",  hint:"год — a ___ ago"},
+];
+
+// Pairwise — which one is MORE RECENT?
+const PAIR = [
+  {a:{en:"five minutes ago",ru:"пять минут назад"}, b:{en:"last week",ru:"на прошлой неделе"}, recent:0},
+  {a:{en:"a year ago",ru:"год назад"}, b:{en:"yesterday morning",ru:"вчера утром"}, recent:1},
+  {a:{en:"last night",ru:"вчера вечером"}, b:{en:"the day before yesterday",ru:"позавчера"}, recent:0},
+  {a:{en:"a long time ago",ru:"давным-давно"}, b:{en:"last month",ru:"в прошлом месяце"}, recent:1},
+  {a:{en:"three days ago",ru:"три дня назад"}, b:{en:"some years ago",ru:"несколько лет назад"}, recent:0},
+  {a:{en:"five minutes ago",ru:"пять минут назад"}, b:{en:"last week",ru:"на прошлой неделе"}, recent:0},
+];
+
+// Boss — mixed multiple choice
+const BOSS = [
+  {q:"год назад",            opts:["a year ago","last year","a long time ago"], a:0},
+  {q:"last ___ (вечер)",     opts:["yesterday","night","ago"], a:1},
+  {q:"Правильно? «the last week»", opts:["Верно","Неверно"], a:1, right:"last week"},
+  {q:"позавчера",            opts:["the day before yesterday","yesterday morning","last week"], a:0},
+  {q:"five minutes ___",     opts:["last","ago","yesterday"], a:1},
+  {q:"давным-давно",         opts:["a long time ago","a year ago","last month"], a:0},
+  {q:"Правильно? «yesterday morning»", opts:["Верно","Неверно"], a:0},
+  {q:"несколько лет назад",  opts:["last month","some years ago","yesterday morning"], a:1},
+];
+
+/* ============================================================
+   STATE
+============================================================ */
+const TOTAL_CORRECT = MEMORY.length + MC.length + WORD.length + TF.length + ANA.length + PAIR.length + BOSS.length; // 44
+const MAX_POINTS = TOTAL_CORRECT * 10; // 440
+let score = 0;
+let correctCount = 0;
+let frontier = 0;   // highest screen index reached
+let idx = 0;        // current screen index
+
+// Build linear screen list
+const screens = [];
+screens.push({type:"memory"});
+MC.forEach((d,i)=>screens.push({type:"mc",   d, n:i, done:false, picked:null, ok:null}));
+WORD.forEach((d,i)=>screens.push({type:"word",d, n:i, done:false, picked:null, ok:null}));
+TF.forEach((d,i)=>screens.push({type:"tf",   d, n:i, done:false, picked:null, ok:null}));
+ANA.forEach((d,i)=>screens.push({type:"ana", d, n:i, done:false, ok:null}));
+PAIR.forEach((d,i)=>screens.push({type:"pair",d, n:i, done:false, picked:null, ok:null}));
+screens.push({type:"boss"});
+screens.push({type:"win"});
+
+const STAGE_LABEL = {memory:"Часть 1 · Память",mc:"Часть 2 · Перевод",word:"Часть 3 · Слово",
+  tf:"Часть 4 · Верно / неверно",ana:"Часть 5 · Собери слово",pair:"Часть 6 · Что недавнее?",
+  boss:"Финал · Хронозавр",win:"Финиш"};
+
+const $ = id=>document.getElementById(id);
+const screenEl = $("screen");
+
+/* ============================================================
+   HUD / BARS / BACKGROUND
+============================================================ */
+function lerp(a,b,t){return Math.round(a+(b-a)*t);}
+function setBackground(){
+  const t = correctCount/TOTAL_CORRECT;
+  // day -> deep past
+  const top = `rgb(${lerp(174,42,t)},${lerp(227,26,t)},${lerp(255,74,t)})`;
+  const bot = `rgb(${lerp(233,18,t)},${lerp(246,10,t)},${lerp(255,38,t)})`;
+  document.body.style.background = `linear-gradient(170deg,${top} 0%,${bot} 100%)`;
+}
+function storyLabel(){
+  const t = correctCount/TOTAL_CORRECT;
+  if(t<=0) return "сейчас";
+  if(t<0.25) return "часы назад";
+  if(t<0.5) return "дни назад";
+  if(t<0.75) return "месяцы назад";
+  if(t<1) return "годы назад";
+  return "давно!";
+}
+function animateScore(to){
+  const el=$("score"); const from=parseInt(el.textContent)||0;
+  const start=performance.now(), dur=450;
+  function step(now){
+    const p=Math.min(1,(now-start)/dur);
+    el.textContent=Math.round(from+(to-from)*p);
+    if(p<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+  el.parentElement.classList.remove("pop"); void el.offsetWidth; el.parentElement.classList.add("pop");
+}
+function refreshHUD(){
+  $("stageName").textContent = STAGE_LABEL[screens[idx].type]||"";
+  const pp=Math.round(score/MAX_POINTS*100);
+  $("ptsBar").style.width=pp+"%"; $("ptsNum").textContent=pp+"%";
+  const sp=Math.round(correctCount/TOTAL_CORRECT*100);
+  $("storyBar").style.width=sp+"%"; $("storyNum").textContent=storyLabel();
+  setBackground();
+}
+function award(){ score+=10; correctCount++; animateScore(score); refreshHUD(); }
+function tickStory(){ correctCount++; refreshHUD(); } // story-only advance (no points)
+
+/* ============================================================
+   ANSWER NORMALISER (for anagram typing-style)
+============================================================ */
+function norm(s){return s.toLowerCase().replace(/[.,!?'"]/g,"").replace(/\s+/g," ").trim();}
+
+/* ============================================================
+   NAVIGATION
+============================================================ */
+function goNext(){ if(idx<screens.length-1){ idx++; if(idx>frontier) frontier=idx; render(); } }
+function goPrev(){ if(idx>0){ idx--; render(); } }
+function navBar(canForward){
+  return `<div class="nav">
+    <button class="btn ghost" ${idx===0?"disabled":""} onclick="goPrev()">← Назад</button>
+    <button class="btn go" ${canForward?"":"disabled"} onclick="goNext()">Вперёд →</button>
+  </div>`;
+}
+
+/* ============================================================
+   RENDER ROUTER
+============================================================ */
+function render(){
+  $("hud").style.display = (screens[idx].type==="win"&&idx===frontier)?"block":"block";
+  refreshHUD();
+  const t = screens[idx].type;
+  if(t==="memory") return renderMemory();
+  if(t==="mc")     return renderMC();
+  if(t==="word")   return renderWord();
+  if(t==="tf")     return renderTF();
+  if(t==="ana")    return renderAna();
+  if(t==="pair")   return renderPair();
+  if(t==="boss")   return renderBoss();
+  if(t==="win")    return renderWin();
+}
+
+/* ---------- generic feedback helpers ---------- */
+function showGood(){
+  const fb=$("fb"); fb.className="fb good";
+  fb.innerHTML=`<span class="lbl">ВЕРНО! +10 ⭐</span>`;
+}
+function showBad(rightText){
+  const fb=$("fb"); fb.className="fb bad";
+  fb.innerHTML=`<button class="x" onclick="this.parentElement.style.display='none'">✕</button>
+    <span class="lbl">Не совсем 🙂</span>
+    <span>Правильный ответ: <span class="ans">${rightText}</span></span>`;
+}
+
+/* ============================================================
+   STAGE: MEMORY
+============================================================ */
+let memState=null;
+function buildMem(){
+  const cards=[];
+  MEMORY.forEach((p,i)=>{ cards.push({id:i,txt:p.en,kind:"en"}); cards.push({id:i,txt:p.ru,kind:"ru"}); });
+  for(let i=cards.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[cards[i],cards[j]]=[cards[j],cards[i]];}
+  return {cards,first:null,matched:0,busy:false};
+}
+function renderMemory(){
+  if(!memState) memState=buildMem();
+  const done = memState.matched===MEMORY.length;
+  const cells = memState.cards.map((c,i)=>{
+    const m = c.matchedFlag?"matched":(c.flipFlag?"flip":"");
+    return `<div class="mem ${m}" data-i="${i}" onclick="memClick(${i})">${(c.flipFlag||c.matchedFlag)?c.txt:"?"}</div>`;
+  }).join("");
+  screenEl.innerHTML=`<div class="card">
+    <span class="stage-tag">⏳ Старт путешествия</span>
+    <h2 style="font-size:22px;margin-bottom:4px;">Найди пары</h2>
+    <p class="mem-hint">Нажми на английскую фразу и её перевод. Найди все ${MEMORY.length} пар!</p>
+    <div class="mem-grid">${cells}</div>
+    <div class="fb" id="fb"></div>
+    <div class="nav">
+      <button class="btn ghost" disabled>← Назад</button>
+      <button class="btn go" ${done?"":"disabled"} onclick="goNext()">Вперёд →</button>
+    </div>
+  </div>`;
+}
+function memClick(i){
+  const s=memState, c=s.cards[i];
+  if(s.busy||c.matchedFlag||c.flipFlag) return;
+  c.flipFlag=true; renderMemory();
+  if(s.first===null){ s.first=i; return; }
+  const a=s.cards[s.first], b=c;
+  if(a.id===b.id && s.first!==i){
+    a.matchedFlag=b.matchedFlag=true; s.first=null; s.matched++;
+    award();
+    if(s.matched===MEMORY.length){ const fb=$("fb"); if(fb){fb.className="fb good";fb.innerHTML=`<span class="lbl">Все пары найдены! 🎉</span>`;} }
+    renderMemory();
+  } else {
+    s.busy=true;
+    const f=s.first; s.first=null;
+    setTimeout(()=>{ s.cards[f].flipFlag=false; c.flipFlag=false; s.busy=false; renderMemory(); },750);
+  }
+}
+
+/* ============================================================
+   STAGE: MC (choose English for Russian)
+============================================================ */
+function renderMC(){
+  const sc=screens[idx], d=sc.d;
+  const opts=d.opts.map((o,i)=>{
+    let cls="opt";
+    if(sc.done){ cls+=" lock"; if(i===d.a) cls+=" show-correct"; if(sc.picked===i&&i!==d.a) cls="opt wrong lock"; }
+    return `<button class="${cls}" onclick="pickMC(${i})">${o}</button>`;
+  }).join("");
+  screenEl.innerHTML=`<div class="card">
+    <span class="stage-tag">🌍 Перевод</span>
+    <div class="q-num">Вопрос ${sc.n+1} из ${MC.length}</div>
+    <div class="q-text">Как сказать по-английски?<small>«${d.q}»</small></div>
+    <div class="options">${opts}</div>
+    <div class="fb" id="fb"></div>
+    ${navBar(sc.done)}
+  </div>`;
+  restoreFB(sc, d.opts[d.a]);
+}
+function pickMC(i){
+  const sc=screens[idx], d=sc.d;
+  if(sc.done) return;
+  sc.done=true; sc.picked=i; sc.ok=(i===d.a);
+  if(sc.ok) award(); else tickStory();
+  renderMC();
+  afterAnswer(sc,d.opts[d.a]);
+}
+
+/* ============================================================
+   STAGE: WORD (ago / last / yesterday)
+============================================================ */
+const WORDOPTS=["ago","last","yesterday"];
+function renderWord(){
+  const sc=screens[idx], d=sc.d;
+  const sentence = `${d.before?d.before+" ":""}<u>______</u>${d.after?" "+d.after:""}`;
+  const opts=WORDOPTS.map(o=>{
+    let cls="opt";
+    if(sc.done){ cls+=" lock"; if(o===d.a) cls+=" show-correct"; if(sc.picked===o&&o!==d.a) cls="opt wrong lock"; }
+    return `<button class="${cls}" onclick="pickWord('${o}')">${o}</button>`;
+  }).join("");
+  screenEl.innerHTML=`<div class="card">
+    <span class="stage-tag">✏️ Нужное слово</span>
+    <div class="q-num">Вопрос ${sc.n+1} из ${WORD.length}</div>
+    <div class="q-text">${sentence}</div>
+    <div class="options grid2">${opts}</div>
+    <div class="fb" id="fb"></div>
+    ${navBar(sc.done)}
+  </div>`;
+  restoreFB(sc, d.a);
+}
+function pickWord(o){
+  const sc=screens[idx], d=sc.d;
+  if(sc.done) return;
+  sc.done=true; sc.picked=o; sc.ok=(o===d.a);
+  if(sc.ok) award(); else tickStory();
+  renderWord();
+  afterAnswer(sc,d.a);
+}
+
+/* ============================================================
+   STAGE: TF
+============================================================ */
+function renderTF(){
+  const sc=screens[idx], d=sc.d;
+  const correctIdx = d.ok?0:1; // 0=Верно 1=Неверно
+  const labels=["✓ Верно","✗ Неверно"];
+  const opts=labels.map((o,i)=>{
+    let cls="opt";
+    if(sc.done){ cls+=" lock"; if(i===correctIdx) cls+=" show-correct"; if(sc.picked===i&&i!==correctIdx) cls="opt wrong lock"; }
+    return `<button class="${cls}" onclick="pickTF(${i})">${o}</button>`;
+  }).join("");
+  screenEl.innerHTML=`<div class="card">
+    <span class="stage-tag">⚖️ Верно или неверно</span>
+    <div class="q-num">Вопрос ${sc.n+1} из ${TF.length}</div>
+    <div class="q-text">Так говорят по-английски?<small>«${d.phrase}»</small></div>
+    <div class="options grid2">${opts}</div>
+    <div class="fb" id="fb"></div>
+    ${navBar(sc.done)}
+  </div>`;
+  restoreFB(sc, d.ok?"Верно ✓":("Неверно — правильно: "+d.right));
+}
+function pickTF(i){
+  const sc=screens[idx], d=sc.d;
+  if(sc.done) return;
+  const correctIdx=d.ok?0:1;
+  sc.done=true; sc.picked=i; sc.ok=(i===correctIdx);
+  if(sc.ok) award(); else tickStory();
+  renderTF();
+  afterAnswer(sc, d.ok?"Верно ✓":("Неверно — правильно: "+d.right));
+}
+
+/* ============================================================
+   STAGE: ANAGRAM
+============================================================ */
+let anaState=null;
+function startAna(){
+  const sc=screens[idx], d=sc.d;
+  const letters=d.word.split("");
+  // shuffle, avoid identical order
+  let sh;
+  do{ sh=[...letters].sort(()=>Math.random()-0.5);}while(sh.join("")===d.word&&d.word.length>1);
+  anaState={letters:sh.map((ch,i)=>({ch,id:i,used:false})), build:[], tries:0};
+}
+function renderAna(){
+  const sc=screens[idx], d=sc.d;
+  if(!sc.done && (!anaState||anaState._for!==idx)){ startAna(); anaState._for=idx; }
+  let buildStr, tilesHTML;
+  if(sc.done){
+    buildStr = d.word.split("").map(c=>`<span class="slot">${c}</span>`).join("");
+    tilesHTML="";
+  } else {
+    buildStr = anaState.build.length
+      ? anaState.build.map(t=>`<span class="slot">${t.ch}</span>`).join("")
+      : `<span class="slot" style="color:#b9c0e0">…</span>`;
+    tilesHTML = anaState.letters.map(t=>
+      `<button class="tile ${t.used?"used":""}" onclick="anaTake(${t.id})">${t.ch}</button>`).join("");
+  }
+  screenEl.innerHTML=`<div class="card">
+    <span class="stage-tag">🔤 Собери слово</span>
+    <div class="q-num">Слово ${sc.n+1} из ${ANA.length}</div>
+    <div class="q-text" style="font-size:18px;">Подсказка: ${d.hint}</div>
+    <div class="build-row">${buildStr}</div>
+    ${sc.done?"":`<div class="tiles">${tilesHTML}</div>
+    <div class="nav" style="margin-top:12px;">
+      <button class="btn ghost" onclick="anaReset()">↺ Сбросить</button>
+      <button class="btn go" onclick="anaCheck()">Проверить</button>
+    </div>`}
+    <div class="fb" id="fb"></div>
+    ${navBar(sc.done)}
+  </div>`;
+  restoreFB(sc, d.word);
+}
+function anaTake(id){
+  const t=anaState.letters.find(x=>x.id===id);
+  if(!t||t.used) return;
+  t.used=true; anaState.build.push(t); renderAna();
+}
+function anaReset(){
+  anaState.letters.forEach(t=>t.used=false); anaState.build=[]; renderAna();
+}
+function anaCheck(){
+  const sc=screens[idx], d=sc.d;
+  const guess=anaState.build.map(t=>t.ch).join("");
+  if(norm(guess)===norm(d.word)){
+    sc.done=true; sc.ok=true; award(); renderAna(); afterAnswer(sc,d.word); return;
+  }
+  anaState.tries++;
+  if(anaState.tries>=2){
+    sc.done=true; sc.ok=false; tickStory(); renderAna(); afterAnswer(sc,d.word);
+  } else {
+    const fb=$("fb"); fb.className="fb bad";
+    fb.innerHTML=`<button class="x" onclick="this.parentElement.style.display='none'">✕</button>
+      <span class="lbl">Почти! Попробуй ещё раз 🙂</span><span>Осталась 1 попытка.</span>`;
+    anaReset();
+  }
+}
+
+/* ============================================================
+   STAGE: PAIR (which is more recent)
+============================================================ */
+function renderPair(){
+  const sc=screens[idx], d=sc.d;
+  const cards=[d.a,d.b].map((c,i)=>{
+    let cls="opt";
+    if(sc.done){ cls+=" lock"; if(i===d.recent) cls+=" show-correct"; if(sc.picked===i&&i!==d.recent) cls="opt wrong lock"; }
+    return `<button class="${cls}" style="padding:16px 12px;" onclick="pickPair(${i})">
+      ${c.en}<small style="display:block;font-family:'Nunito';font-weight:700;font-size:12px;color:#7a82a6;margin-top:3px;">${c.ru}</small></button>`;
+  }).join("");
+  screenEl.innerHTML=`<div class="card">
+    <span class="stage-tag">⏪ Что недавнее?</span>
+    <div class="q-num">Вопрос ${sc.n+1} из ${PAIR.length}</div>
+    <div class="q-text">Что было НЕДАВНО (ближе к сегодня)?</div>
+    <div class="options grid2">${cards}</div>
+    <div class="fb" id="fb"></div>
+    ${navBar(sc.done)}
+  </div>`;
+  restoreFB(sc, [d.a,d.b][d.recent].en);
+}
+function pickPair(i){
+  const sc=screens[idx], d=sc.d;
+  if(sc.done) return;
+  sc.done=true; sc.picked=i; sc.ok=(i===d.recent);
+  if(sc.ok) award(); else tickStory();
+  renderPair();
+  afterAnswer(sc,[d.a,d.b][d.recent].en);
+}
+
+/* ============================================================
+   shared after-answer (auto-advance on correct, panel on wrong)
+============================================================ */
+function restoreFB(sc, rightText){
+  if(!sc.done) return;
+  if(sc.ok) showGood(); else showBad(rightText);
+}
+function afterAnswer(sc, rightText){
+  if(sc.ok){ showGood(); setTimeout(()=>{ if(idx<screens.length-1) goNext(); },1300); }
+  else { showBad(rightText); }
+}
+
+/* ============================================================
+   STAGE: BOSS
+============================================================ */
+let bossState=null;
+function startBoss(){
+  bossState={hp:BOSS.length, max:BOSS.length, q:0, answered:Array(BOSS.length).fill(false), done:false};
+}
+function renderBoss(){
+  if(!bossState) startBoss();
+  const b=bossState;
+  if(b.done){ // victory view
+    screenEl.innerHTML=`<div class="card center">
+      <span class="stage-tag">🏆 Победа</span>
+      <div>${bossSVG()}</div>
+      <h2 class="big-title" style="color:var(--green)">Хронозавр побеждён!</h2>
+      <p class="lead">Ты прошёл сквозь всё время. Идём к финишу!</p>
+      <div class="fb good" style="display:block"><span class="lbl">Все удары засчитаны! ⭐</span></div>
+      <div class="nav"><button class="btn ghost" disabled>← Назад</button>
+      <button class="btn go" onclick="goNext()">Вперёд →</button></div>
+    </div>`;
+    return;
+  }
+  const d=BOSS[b.q];
+  const hpPct=Math.round(b.hp/b.max*100);
+  const opts=d.opts.map((o,i)=>`<button class="opt" onclick="bossPick(${i})">${o}</button>`).join("");
+  screenEl.innerHTML=`<div class="card">
+    <span class="stage-tag">⚔️ Битва с Хронозавром</span>
+    <div class="boss-wrap" id="bossArt">${bossSVG()}
+      <div class="hp-shell"><div class="hp-fill" style="width:${hpPct}%"></div></div>
+      <div class="hp-label">HP: ${b.hp} / ${b.max}</div>
+    </div>
+    <div class="q-num">Удар ${b.q+1} из ${BOSS.length}</div>
+    <div class="q-text" style="font-size:19px;">${/Правильно|___/.test(d.q)?d.q:"Как сказать: «"+d.q+"»?"}</div>
+    <div class="options ${d.opts.length===2?'grid2':''}">${opts}</div>
+    <div class="fb" id="fb"></div>
+  </div>`;
+}
+function bossPick(i){
+  const b=bossState, d=BOSS[b.q];
+  if(i===d.a){
+    if(!b.answered[b.q]){ b.answered[b.q]=true; award(); } else { /* repeat, no points */ }
+    b.hp=Math.max(0,b.hp-1);
+    const fb=$("fb"); fb.className="fb good"; fb.innerHTML=`<span class="lbl">Удар! −1 HP ⭐</span>`;
+    $("bossArt").classList.add("shake");
+    setTimeout(()=>{
+      if(b.hp<=0){ b.done=true; renderBoss(); }
+      else { b.q=(b.q+1)%BOSS.length; renderBoss(); }
+    },1100);
+  } else {
+    if(!b.answered[b.q]){ tickStory(); b.answered[b.q]=true; }
+    b.hp=Math.min(b.max,b.hp+1); // boss heals
+    const right = d.opts[d.a];
+    const fb=$("fb"); fb.className="fb bad";
+    fb.innerHTML=`<button class="x" onclick="this.parentElement.style.display='none'">✕</button>
+      <span class="lbl">Промах! Хронозавр лечится +1 HP</span>
+      <span>Правильно: <span class="ans">${right}</span></span>`;
+    // update hp bar + move to next question after read
+    const hpPct=Math.round(b.hp/b.max*100);
+    const hf=document.querySelector(".hp-fill"); if(hf) hf.style.width=hpPct+"%";
+    const hl=document.querySelector(".hp-label"); if(hl) hl.textContent=`HP: ${b.hp} / ${b.max}`;
+    setTimeout(()=>{ b.q=(b.q+1)%BOSS.length; renderBoss(); },1700);
+  }
+}
+
+/* ============================================================
+   START + WIN
+============================================================ */
+function renderStart(){
+  $("hud").style.display="none";
+  screenEl.innerHTML=`<div class="card center">
+    <div class="float">${mascotSVG(96)}</div>
+    <h1 class="big-title">Машина времени</h1>
+    <p class="lead">Каждый правильный ответ отправляет тебя дальше в прошлое.
+    Доберись до самого начала времён и победи Хронозавра!<br><br>
+    Тема: <b>past time expressions</b> — five minutes ago, last night, a year ago…</p>
+    <button class="btn go wide" onclick="startGame()">▶ Поехали!</button>
+  </div>`;
+}
+function startGame(){ $("hud").style.display="block"; idx=0; frontier=0; render(); }
+
+function renderWin(){
+  const pct=score/MAX_POINTS;
+  let stars = pct>=0.9?3 : pct>=0.7?2 : pct>=0.5?1 : 0;
+  const starStr = "★".repeat(stars)+"☆".repeat(3-stars);
+  let msg = stars===3?"Идеальное путешествие! Ты мастер времени.":
+            stars===2?"Отличная работа! Почти идеально.":
+            stars===1?"Хорошо! Можно пройти ещё раз и набрать больше.":
+            "Попробуй ещё раз — у тебя получится!";
+  screenEl.innerHTML=`<div class="card center">
+    <div class="float">${mascotSVG(90)}</div>
+    <h1 class="big-title">Финиш! 🎉</h1>
+    <div class="stars" style="color:var(--gold)">${starStr}</div>
+    <p class="lead">${msg}</p>
+    <div class="fb good" style="display:block">
+      <span class="lbl">Очки: ${score} из ${MAX_POINTS}</span>
+      <span>Ты прошёл сквозь всё время ⏳</span>
+    </div>
+    <button class="btn go wide" style="margin-top:14px;" onclick="restart()">↺ Сыграть снова</button>
+  </div>`;
+}
+function restart(){ location.reload(); }
+
+// init
+$("mascot").innerHTML=mascotSVG(48);
+renderStart();
+</script>
+</body>
+</html>
